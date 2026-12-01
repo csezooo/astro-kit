@@ -1,7 +1,7 @@
 {
   "name": "@weboldaltmost/astro-kit",
-  "version": "0.6.5",
-  "description": "WeboldaltMost közös Astro komponensek: űrlap, foglalás, mérés, blog, credit bar",
+  "version": "0.6.6",
+  "description": "WeboldaltMost közös Astro komponensek: űrlap, foglalás, mérés, blog, jogi dokumentumok, credit bar",
   "type": "module",
     "scripts": {
     "check": "astro check"
@@ -18,6 +18,8 @@
     "./BlogContent.astro": "./src/BlogContent.astro",
     "./BlogPreview.astro": "./src/BlogPreview.astro",
     "./blog.css": "./src/blog.css",
+    "./legal": "./src/legal.ts",
+    "./LegalDocument.astro": "./src/LegalDocument.astro",
     "./integration": "./src/integration.mjs"
   },
   "files": [

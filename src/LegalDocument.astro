@@ -1,0 +1,29 @@
+---
+/**
+ * WeboldaltMost jogi dokumentum – a platform által generált adatkezelési / süti tájékoztató.
+ *
+ *   <LegalDocument site={WM_SITE} type="adatkezelesi">
+ *     …a saját, kézzel feltöltött szöveg (ez látszik, ha a Jogi és GDPR funkció ki van kapcsolva)…
+ *   </LegalDocument>
+ *
+ * Bekapcsolt funkciónál egyetlen <div class="wm-legal"> a tiszta HTML-lel (h2, h3, p, ul, table, a, code).
+ * A cím (h1) nem része – azt az oldalad írja ki. A kinézetet a weboldalad CSS-e adja (.wm-legal …).
+ * A platform minden változáskor újraépítteti az oldalt, így mindig a legfrissebb változat látszik.
+ */
+import { getLegalDocument, type LegalDocumentType } from './legal';
+
+interface Props {
+  site: string;
+  type: LegalDocumentType;
+  class?: string;
+}
+
+const { site, type, class: className } = Astro.props;
+const doc = await getLegalDocument(site, type);
+---
+
+{doc ? (
+  <div class:list={['wm-legal', className]} data-wm-legal={type} data-wm-legal-version={doc.version} set:html={doc.html} />
+) : (
+  <slot />
+)}

@@ -76,3 +76,48 @@ A kinézet az oldal CSS-ében állítható:
   --bk-radius: 6px;
 }
 ```
+
+## Jogi dokumentumok (0.7.0-tól)
+
+Pro csomagban az ügyfél a panelen bekapcsolhatja: **Weboldalam → Jogi és GDPR**. A platform összerakja az
+**adatkezelési** és a **süti tájékoztatót** abból, ami az oldalon ténylegesen működik (űrlapok, foglalás, mérőkódok,
+popupok …), és minden változáskor újraépítteti az oldalt. Az ÁSZF-et és az impresszumot a platform nem kezeli –
+azok maradnak a saját szövegeid.
+
+### Beépítés
+
+A meglévő jogi oldalaidon a saját szöveget tedd a komponens belsejébe – ez látszik, ha a funkció ki van kapcsolva:
+
+```astro
+---
+// src/pages/adatkezelesi-tajekoztato.astro
+import Layout from '../layouts/Layout.astro';
+import LegalDocument from '@weboldaltmost/astro-kit/LegalDocument.astro';
+import { WM_SITE } from '../wm.config';
+---
+
+<Layout title="Adatkezelési tájékoztató">
+  <h1>Adatkezelési tájékoztató</h1>
+  <LegalDocument site={WM_SITE} type="adatkezelesi">
+    <!-- a saját, kézzel feltöltött szöveg -->
+  </LegalDocument>
+</Layout>
+```
+
+A süti tájékoztatónál `type="suti"` (ajánlott cím: `/suti-tajekoztato/`).
+
+Közvetlenül is lekérheted: `getLegalDocument(WM_SITE, 'adatkezelesi')` (`@weboldaltmost/astro-kit/legal`) –
+`null`, ha a funkció ki van kapcsolva; különben `{ title, slug, html, version, published_at }`.
+
+### A szövegben előforduló HTML (ezeket formázd)
+
+Egy `<div class="wm-legal">` a tiszta HTML-lel: `h2`, `h3`, `p`, `ul`, `li`, `a`, `strong`, `code` (sütinevek) és
+`table` (`thead` / `tbody`). A kulcs–érték táblázatoknak (pl. „Cél | …”) üres a fejlécük – ezt érdemes elrejteni:
+
+```css
+.wm-legal table { width: 100%; border-collapse: collapse; }
+.wm-legal th, .wm-legal td { padding: .5rem .75rem; border: 1px solid #e4e4e7; text-align: left; vertical-align: top; }
+.wm-legal thead tr:has(th:empty) { display: none; }
+```
+
+Ha a platform nem érhető el a build közben, a build hibával leáll (a régi, működő változat marad kint).
