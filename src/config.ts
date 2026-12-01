@@ -20,7 +20,7 @@ export const WM = {
     name: 'WeboldaltMost',
     url: 'https://weboldaltmost.hu/',
     creditText: 'Építette és karbantartja:',
-    color: '#F5C400',
+    color: '#FFE500',
   },
 } as const;
 

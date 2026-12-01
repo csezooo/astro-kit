@@ -1,32 +1,63 @@
 ---
 /**
  * "Építette és karbantartja: WeboldaltMost" sáv – minden oldal aljára.
- * Fekete sáv, Poppins thin 12px, a WeboldaltMost sárga link.
- * Szöveg/szín/link: src/config.ts (WM.brand)
+ * Fekete sáv, Poppins 10px (szöveg 300, link 500), a WeboldaltMost sárga link.
+ * A betűtípus helyben töltődik be (@fontsource/poppins) – nincs Google Fonts hívás, így nem kell rá süti-hozzájárulás.
+ * Szöveg / link / szín: src/config.ts (WM.brand). A link színe oldalanként felülírható: --wm-credit-color
+ * A stílus globális és !important-os, hogy az oldal saját CSS-e (betűméret, linkszín) ne írja felül.
  */
+import '@fontsource/poppins/300.css';
+import '@fontsource/poppins/500.css';
 import { WM } from './config';
 ---
 
-<div class="wm-credit-bar">
-  {WM.brand.creditText} <a href={WM.brand.url} target="_blank" rel="noopener">{WM.brand.name}</a>
+<div class="wm-credit" style={`--wm-credit-default: ${WM.brand.color};`}>
+  <span class="wm-credit__text">{WM.brand.creditText}</span>
+  <a class="wm-credit__link" href={WM.brand.url} target="_blank" rel="noopener">{WM.brand.name}</a>
 </div>
 
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@100&display=swap');
-
-  .wm-credit-bar {
+<style is:global>
+  .wm-credit {
+    all: initial;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 8px;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 14px 16px;
     background: #000;
-    color: #fff;
     text-align: center;
-    padding: 8px 16px;
-    font-family: 'Poppins', sans-serif;
-    font-weight: 100;
-    font-size: 12px;
-    line-height: 1.4;
   }
-  .wm-credit-bar a {
-    color: var(--wm-credit-color, #F5C400);
-    text-decoration: none;
+  .wm-credit,
+  .wm-credit * {
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 10px !important;
+    line-height: 1.5 !important;
+    letter-spacing: .01em !important;
   }
-  .wm-credit-bar a:hover { text-decoration: underline; }
+  .wm-credit .wm-credit__text {
+    color: #fff;
+    font-weight: 300 !important;
+  }
+  .wm-credit a.wm-credit__link {
+    color: var(--wm-credit-color, var(--wm-credit-default, #FFE500)) !important;
+    font-weight: 500 !important;
+    text-decoration: none !important;
+    border: 0;
+    background: none;
+    transition: opacity .2s;
+  }
+  .wm-credit a.wm-credit__link:hover {
+    opacity: .8;
+    text-decoration: underline !important;
+    text-underline-offset: 3px;
+  }
+  .wm-credit a.wm-credit__link:focus-visible {
+    outline: 2px solid var(--wm-credit-color, var(--wm-credit-default, #FFE500));
+    outline-offset: 3px;
+    border-radius: 3px;
+  }
 </style>

@@ -1,9 +1,9 @@
 {
   "name": "@weboldaltmost/astro-kit",
-  "version": "0.6.9",
+  "version": "0.6.10",
   "description": "WeboldaltMost közös Astro komponensek: űrlap, foglalás, mérés, blog, jogi dokumentumok, credit bar",
   "type": "module",
-    "scripts": {
+  "scripts": {
     "check": "astro check"
   },
   "exports": {
@@ -29,11 +29,14 @@
   "peerDependencies": {
     "astro": ">=4"
   },
-    "devDependencies": {
-    "astro": "^7.4.5",
+  "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "astro": "^7.4.5",
     "typescript": "^6.0.3"
   },
   "license": "UNLICENSED",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@fontsource/poppins": "^5.3.0"
+  }
 }
