@@ -1,0 +1,238 @@
+diff --git a/README.md b/README.md
+index 7f55b5b..a3c39c4 100644
+--- a/README.md
++++ b/README.md
+@@ -29,10 +29,10 @@ kapcsolódnak – a tartalmat a platform adja, a kinézetet a weboldal saját CS
+ A kit a nyilvános GitHub-repóból települ, mindig egy **konkrét verzióval** (taggel):
+ 
+ ```bash
+-npm install github:csezooo/astro-kit#v0.6.11
++npm install github:csezooo/astro-kit#v0.6.13
+ ```
+ 
+-A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.11"` kerül – az importokban
++A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.13"` kerül – az importokban
+ mindig a csomag nevét használd: `@weboldaltmost/astro-kit/…`.
+ 
+ **Frissítés** egy oldalon: ugyanez a parancs az új taggel, majd `npm run build` és ellenőrzés, végül commit + push
+@@ -410,7 +410,7 @@ A mintákban a `Layout` importot cseréld a saját layoutodra. A sablonok a te k
+ **6. Stílus:** az alap stílus a cikk szövegéhez (nem kötelező): `import '@weboldaltmost/astro-kit/blog.css';` –
+ a változókat ld. lent. A listát és a cikk keretét (`.blog`, `.blog-card`, `.blog-article` a mintákban) te formázod.
+ 
+-**7. Ellenőrzés:** `npm run build` – a végén a log kiírja: „Blog: N cikk, M átirányítás.” Utána commit + push.
++**7. Ellenőrzés:** `npm run build` – a végén a log kiírja: „Blog (/blog/): N cikk, M átirányítás.” Utána commit + push.
+ 
+ ### Komponensek
+ 
+@@ -491,6 +491,52 @@ const latest = await getPosts(WM_SITE, { limit: 3 });
+ 
+ Kikapcsolható: `wmBlog({ site: WM_SITE, llms: false, markdown: false, rss: false })`.
+ 
++### Második blog ugyanazon a weboldalon (pl. súgó: `/sugo/`)
++
++Egy weboldalon több blog is lehet – mindegyiknek saját mérőkódja van, és a platform adja az útvonalát
++(`/blog/`, `/sugo/` …). A WeboldaltMost súgója így készül: **Admin → Súgó** (szuperadmin), a cikkek a
++weboldaltmost.hu/sugo/ alatt jelennek meg.
++
++**1. Platform:** Admin → Súgó → „Súgó beállítása”: a weboldal címe, a Cloudflare Pages projekt (ugyanaz, mint a fő
++oldalé), az útvonal (`sugo`). Mentés után az oldal tetején látod a súgó mérőkódját.
++
++**2. `src/wm.config.ts`:**
++
++```ts
++export const WM_SITE = 'abc123def456';   // a blog (és a mérés) mérőkódja
++export const SUGO_SITE = 'xyz789uvw012'; // Admin → Súgó: a súgó mérőkódja
++```
++
++**3. `astro.config.mjs`** – két `wmBlog`, a sitemapnek egy lista:
++
++```js
++import { WM_SITE, SUGO_SITE } from './src/wm.config';
++
++integrations: [
++  sitemap(await blogSitemap([WM_SITE, SUGO_SITE])),
++  wmBlog({ site: WM_SITE }),    // /blog/ …
++  wmBlog({ site: SUGO_SITE }),  // /sugo/{cikk}.md, /sugo/rss.xml, „Súgó” rész az llms.txt-ben
++],
++```
++
++A `_redirects` és az `llms.txt` részei blogonként külön jelölők között vannak (`wm-blog`, `wm-blog-sugo`), így nem
++írják felül egymást.
++
++**4. Oldalak:** másold a blog oldalait a `src/pages/sugo/` mappába, és mindenhol a `SUGO_SITE`-ot add át:
++
++| Fájl | Mi az |
++| --- | --- |
++| `src/pages/sugo/index.astro` | `getPosts(SUGO_SITE)`, `getBlog(SUGO_SITE)` – a súgó főoldala, kategóriák szerint |
++| `src/pages/sugo/[slug].astro` | `getStaticPaths = () => postPaths(SUGO_SITE)` |
++| `src/pages/sugo/kategoria/[slug].astro` | `getStaticPaths = () => categoryPaths(SUGO_SITE)` |
++| `src/pages/sugo/elonezet.astro` | `<BlogPreview site={SUGO_SITE} />` |
++
++A linkekhez mindig a `post.path` / `post.url` mezőt használd (ne írd be kézzel a `/blog/`-ot) – így a súgó cikkei
++a `/sugo/` alatt jelennek meg.
++
++**5. Mérés:** a súgó oldalai a fő oldal layoutját használják, ezért a látogatás a fő oldal (`WM_SITE`) statisztikájába
++kerül – az Admin → Súgó olvasottsági számai ezért üresek maradnak.
++
+ ### A blog stílusváltozói (`blog.css`)
+ 
+ ```css
+diff --git a/package.json b/package.json
+index 0694ba3..895bcd9 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@weboldaltmost/astro-kit",
+-  "version": "0.6.12",
++  "version": "0.6.13",
+   "description": "WeboldaltMost közös Astro komponensek: űrlap, foglalás, mérés, blog, jogi dokumentumok, credit bar",
+   "type": "module",
+   "scripts": {
+diff --git a/src/integration.d.mts b/src/integration.d.mts
+index 370418b..3a9a49a 100644
+--- a/src/integration.d.mts
++++ b/src/integration.d.mts
+@@ -5,7 +5,7 @@ import type { AstroIntegration } from 'astro';
+ import type { Blog } from './blog';
+ 
+ export interface WmBlogOptions {
+-  /** A weboldal mérőkódja (src/wm.config.ts → WM_SITE) */
++  /** A blog mérőkódja (src/wm.config.ts → WM_SITE; a súgónál SUGO_SITE) */
+   site: string;
+   /** A platform címe (alapból https://app.weboldaltmost.hu, vagy a PUBLIC_WM_API_URL) */
+   apiUrl?: string;
+@@ -27,8 +27,11 @@ export interface BlogSitemapOptions {
+ /** A blog adatai (ugyanaz, mint a blog.ts getBlog()) – egy buildben egyszer tölti le */
+ export function fetchBlog(site: string, apiUrl?: string): Promise<Blog>;
+ 
+-/** Az @astrojs/sitemap beállításai: a cikkek lastmod dátuma, az előnézet és a noindex cikkek kimaradnak */
+-export function blogSitemap(site: string, options?: BlogSitemapOptions): Promise<Record<string, unknown>>;
++/**
++ * Az @astrojs/sitemap beállításai: a cikkek lastmod dátuma, az előnézet és a noindex cikkek kimaradnak.
++ * Több blog egy weboldalon (blog + súgó): blogSitemap([WM_SITE, SUGO_SITE])
++ */
++export function blogSitemap(site: string | string[], options?: BlogSitemapOptions): Promise<Record<string, unknown>>;
+ 
+ /** Az integráció: _redirects, wm-indexnow.txt, blog/{cikk}.md, blog/rss.xml, llms.txt, llms-full.txt */
+ export function wmBlog(options: WmBlogOptions): AstroIntegration;
+\ No newline at end of file
+diff --git a/src/integration.mjs b/src/integration.mjs
+index 686669c..8beff1a 100644
+--- a/src/integration.mjs
++++ b/src/integration.mjs
+@@ -17,6 +17,10 @@
+  *     integrations: [sitemap(await blogSitemap(WM_SITE)), wmBlog({ site: WM_SITE })],
+  *   });
+  *
++ * Két blog egy weboldalon (pl. blog + súgó a /sugo/ alatt): mindkettőhöz egy wmBlog, a sitemaphez egy lista –
++ *     integrations: [sitemap(await blogSitemap([WM_SITE, SUGO_SITE])), wmBlog({ site: WM_SITE }), wmBlog({ site: SUGO_SITE })],
++ * Az útvonalat (/blog/, /sugo/) a platform adja; a _redirects és az llms.txt részei blogonként külön jelölőkkel készülnek.
++ *
+  * Sima JavaScript (nem TypeScript), mert az astro.config.mjs a node_modules-ból közvetlenül tölti be.
+  */
+ import { mkdir, readFile, writeFile } from 'node:fs/promises';
+@@ -24,8 +28,6 @@ import { fileURLToPath } from 'node:url';
+ import { dirname, join } from 'node:path';
+ 
+ const DEFAULT_API = 'https://app.weboldaltmost.hu';
+-const START = '<!-- wm-blog:start -->';
+-const END = '<!-- wm-blog:end -->';
+ const cache = new Map();
+ 
+ /** A blog adatai (ugyanaz, mint a blog.ts getBlog()) – egy buildben egyszer */
+@@ -57,16 +59,20 @@ export function fetchBlog(site, apiUrl = process.env.PUBLIC_WM_API_URL || DEFAUL
+  * További saját szűrő: blogSitemap(WM_SITE, { filter: (page) => !page.includes('/koszonjuk') })
+  */
+ export async function blogSitemap(site, options = {}) {
+-  const blog = await fetchBlog(site, options.apiUrl);
+   const lastmod = new Map();
+   const hidden = new Set();
+ 
+-  for (const post of blog.posts ?? []) {
+-    if (post.noindex) hidden.add(post.url);
+-    else lastmod.set(post.url, post.updated_at || post.published_at);
++  // Egy mérőkód, vagy lista (blog + súgó)
++  for (const key of Array.isArray(site) ? site : [site]) {
++    const blog = await fetchBlog(key, options.apiUrl);
++
++    for (const post of blog.posts ?? []) {
++      if (post.noindex) hidden.add(post.url);
++      else lastmod.set(post.url, post.updated_at || post.published_at);
++    }
++    const newest = (blog.posts ?? []).map((p) => p.updated_at || p.published_at).filter(Boolean).sort().pop();
++    if (blog.blog?.url && newest) lastmod.set(blog.blog.url, newest);
+   }
+-  const newest = (blog.posts ?? []).map((p) => p.updated_at || p.published_at).filter(Boolean).sort().pop();
+-  if (blog.blog?.url && newest) lastmod.set(blog.blog.url, newest);
+ 
+   const norm = (url) => url.replace(/\/?$/, '/');
+   const lastmodByUrl = new Map([...lastmod].map(([url, date]) => [norm(url), date]));
+@@ -88,13 +94,16 @@ export function wmBlog({ site, apiUrl, llms = true, markdown = true, rss = true
+   if (!site) throw new Error('[WeboldaltMost blog] wmBlog({ site }) – add meg a weboldal mérőkódját (src/wm.config.ts → WM_SITE).');
+ 
+   return {
+-    name: 'weboldaltmost-blog',
++    // Egyedi név: egy weboldalon több blog is lehet (blog + súgó)
++    name: `weboldaltmost-blog-${site}`,
+     hooks: {
+       'astro:build:done': async ({ dir, logger }) => {
+         const blog = await fetchBlog(site, apiUrl);
+         const out = fileURLToPath(dir);
+         const posts = (blog.posts ?? []).filter((p) => !p.noindex);
+         const blogPath = (blog.blog?.path ?? '/blog/').replace(/^\/|\/$/g, '');
++        // A fájlok saját részének jelölője: "wm-blog" (a régi buildekkel egyezően), más útvonalnál pl. "wm-blog-sugo"
++        const marker = blogPath === 'blog' || !blogPath ? 'wm-blog' : `wm-blog-${blogPath.replace(/[^a-z0-9-]/gi, '-')}`;
+ 
+         // 1. Átirányítások: a régi címről (perjellel és nélküle is) az új címre – a cél a weboldal
+         //    beállítása szerint perjellel (/blog/cikk/) vagy anélkül (/blog/cikk), hogy ne legyen dupla átirányítás
+@@ -105,7 +114,7 @@ export function wmBlog({ site, apiUrl, llms = true, markdown = true, rss = true
+           const source = from.replace(/\/$/, '');
+           return [`${source} ${target} 301`, `${source}/ ${target} 301`];
+         });
+-        await replaceBlock(join(out, '_redirects'), lines.join('\n'), '#');
++        await replaceBlock(join(out, '_redirects'), marker, lines.join('\n'), '#');
+ 
+         // 2. IndexNow kulcs
+         if (blog.indexnow_key) await write(join(out, 'wm-indexnow.txt'), blog.indexnow_key);
+@@ -126,13 +135,13 @@ export function wmBlog({ site, apiUrl, llms = true, markdown = true, rss = true
+             ...(blog.blog?.description ? [blog.blog.description, ''] : []),
+             ...posts.map((p) => `- [${p.title}](${p.url.replace(/\/$/, '')}.md): ${p.description}`),
+           ].join('\n');
+-          await replaceBlock(join(out, 'llms.txt'), section, null, `# ${blog.site?.name ?? ''}\n\n> ${blog.blog?.description || ''}\n`);
++          await replaceBlock(join(out, 'llms.txt'), marker, section, null, `# ${blog.site?.name ?? ''}\n\n> ${blog.blog?.description || ''}\n`);
+           // llms-full.txt: az összes cikk teljes szövege (a meglévő llms-full.txt végére, ha van)
+           const full = `## ${blog.blog?.title || 'Blog'}\n\n` + posts.map((p) => p.markdown.trim()).join('\n\n---\n\n');
+-          await replaceBlock(join(out, 'llms-full.txt'), full, null, `# ${blog.site?.name ?? ''}\n`);
++          await replaceBlock(join(out, 'llms-full.txt'), marker, full, null, `# ${blog.site?.name ?? ''}\n`);
+         }
+ 
+-        logger.info(`Blog: ${posts.length} cikk, ${blog.redirects?.length ?? 0} átirányítás.`);
++        logger.info(`${blog.blog?.title || 'Blog'} (/${blogPath}/): ${posts.length} cikk, ${blog.redirects?.length ?? 0} átirányítás.`);
+       },
+     },
+   };
+@@ -143,15 +152,18 @@ async function write(path, content) {
+   await writeFile(path, content, 'utf8');
+ }
+ 
+-/** A fájl saját részét (a jelölők között) cseréli – a fájl többi része (a te tartalmad) megmarad */
+-async function replaceBlock(path, content, comment, fallback = '') {
+-  const start = comment ? `${comment} ${START.replace(/<!-- | -->/g, '')}` : START;
+-  const end = comment ? `${comment} ${END.replace(/<!-- | -->/g, '')}` : END;
++/**
++ * A fájl saját részét (a jelölők között) cseréli – a fájl többi része (a te tartalmad és a másik blog része) megmarad.
++ * marker: "wm-blog" → <!-- wm-blog:start --> … <!-- wm-blog:end --> (a _redirects-ben: # wm-blog:start)
++ */
++async function replaceBlock(path, marker, content, comment, fallback = '') {
++  const start = comment ? `${comment} ${marker}:start` : `<!-- ${marker}:start -->`;
++  const end = comment ? `${comment} ${marker}:end` : `<!-- ${marker}:end -->`;
+   let existing = fallback;
+   try { existing = await readFile(path, 'utf8'); } catch { /* még nincs ilyen fájl */ }
+ 
+   const pattern = new RegExp(`\\n?${escape(start)}[\\s\\S]*?${escape(end)}\\n?`, 'g');
+-  const cleaned = existing.replace(pattern, '\n').trimEnd();
++  const cleaned = existing.replace(pattern, '\n').replace(/\n{3,}/g, '\n\n').trimEnd();
+   if (!content.trim()) {
+     if (cleaned !== existing.trimEnd()) await write(path, cleaned + '\n');
+     return;

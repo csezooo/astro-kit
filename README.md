@@ -29,10 +29,10 @@ kapcsolódnak – a tartalmat a platform adja, a kinézetet a weboldal saját CS
 A kit a nyilvános GitHub-repóból települ, mindig egy **konkrét verzióval** (taggel):
 
 ```bash
-npm install github:csezooo/astro-kit#v0.6.11
+npm install github:csezooo/astro-kit#v0.6.13
 ```
 
-A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.11"` kerül – az importokban
+A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.13"` kerül – az importokban
 mindig a csomag nevét használd: `@weboldaltmost/astro-kit/…`.
 
 **Frissítés** egy oldalon: ugyanez a parancs az új taggel, majd `npm run build` és ellenőrzés, végül commit + push
@@ -410,7 +410,7 @@ A mintákban a `Layout` importot cseréld a saját layoutodra. A sablonok a te k
 **6. Stílus:** az alap stílus a cikk szövegéhez (nem kötelező): `import '@weboldaltmost/astro-kit/blog.css';` –
 a változókat ld. lent. A listát és a cikk keretét (`.blog`, `.blog-card`, `.blog-article` a mintákban) te formázod.
 
-**7. Ellenőrzés:** `npm run build` – a végén a log kiírja: „Blog: N cikk, M átirányítás.” Utána commit + push.
+**7. Ellenőrzés:** `npm run build` – a végén a log kiírja: „Blog (/blog/): N cikk, M átirányítás.” Utána commit + push.
 
 ### Komponensek
 
@@ -490,6 +490,52 @@ const latest = await getPosts(WM_SITE, { limit: 3 });
 | `llms.txt`, `llms-full.txt` | a „Blog” rész hozzáírva (ha nincs ilyen fájl, létrehoz egy egyszerűt) |
 
 Kikapcsolható: `wmBlog({ site: WM_SITE, llms: false, markdown: false, rss: false })`.
+
+### Második blog ugyanazon a weboldalon (pl. súgó: `/sugo/`)
+
+Egy weboldalon több blog is lehet – mindegyiknek saját mérőkódja van, és a platform adja az útvonalát
+(`/blog/`, `/sugo/` …). A WeboldaltMost súgója így készül: **Admin → Súgó** (szuperadmin), a cikkek a
+weboldaltmost.hu/sugo/ alatt jelennek meg.
+
+**1. Platform:** Admin → Súgó → „Súgó beállítása”: a weboldal címe, a Cloudflare Pages projekt (ugyanaz, mint a fő
+oldalé), az útvonal (`sugo`). Mentés után az oldal tetején látod a súgó mérőkódját.
+
+**2. `src/wm.config.ts`:**
+
+```ts
+export const WM_SITE = 'abc123def456';   // a blog (és a mérés) mérőkódja
+export const SUGO_SITE = 'xyz789uvw012'; // Admin → Súgó: a súgó mérőkódja
+```
+
+**3. `astro.config.mjs`** – két `wmBlog`, a sitemapnek egy lista:
+
+```js
+import { WM_SITE, SUGO_SITE } from './src/wm.config';
+
+integrations: [
+  sitemap(await blogSitemap([WM_SITE, SUGO_SITE])),
+  wmBlog({ site: WM_SITE }),    // /blog/ …
+  wmBlog({ site: SUGO_SITE }),  // /sugo/{cikk}.md, /sugo/rss.xml, „Súgó” rész az llms.txt-ben
+],
+```
+
+A `_redirects` és az `llms.txt` részei blogonként külön jelölők között vannak (`wm-blog`, `wm-blog-sugo`), így nem
+írják felül egymást.
+
+**4. Oldalak:** másold a blog oldalait a `src/pages/sugo/` mappába, és mindenhol a `SUGO_SITE`-ot add át:
+
+| Fájl | Mi az |
+| --- | --- |
+| `src/pages/sugo/index.astro` | `getPosts(SUGO_SITE)`, `getBlog(SUGO_SITE)` – a súgó főoldala, kategóriák szerint |
+| `src/pages/sugo/[slug].astro` | `getStaticPaths = () => postPaths(SUGO_SITE)` |
+| `src/pages/sugo/kategoria/[slug].astro` | `getStaticPaths = () => categoryPaths(SUGO_SITE)` |
+| `src/pages/sugo/elonezet.astro` | `<BlogPreview site={SUGO_SITE} />` |
+
+A linkekhez mindig a `post.path` / `post.url` mezőt használd (ne írd be kézzel a `/blog/`-ot) – így a súgó cikkei
+a `/sugo/` alatt jelennek meg.
+
+**5. Mérés:** a súgó oldalai a fő oldal layoutját használják, ezért a látogatás a fő oldal (`WM_SITE`) statisztikájába
+kerül – az Admin → Súgó olvasottsági számai ezért üresek maradnak.
 
 ### A blog stílusváltozói (`blog.css`)
 

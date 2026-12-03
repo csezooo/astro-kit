@@ -5,7 +5,7 @@ import type { AstroIntegration } from 'astro';
 import type { Blog } from './blog';
 
 export interface WmBlogOptions {
-  /** A weboldal mérőkódja (src/wm.config.ts → WM_SITE) */
+  /** A blog mérőkódja (src/wm.config.ts → WM_SITE; a súgónál SUGO_SITE) */
   site: string;
   /** A platform címe (alapból https://app.weboldaltmost.hu, vagy a PUBLIC_WM_API_URL) */
   apiUrl?: string;
@@ -27,8 +27,11 @@ export interface BlogSitemapOptions {
 /** A blog adatai (ugyanaz, mint a blog.ts getBlog()) – egy buildben egyszer tölti le */
 export function fetchBlog(site: string, apiUrl?: string): Promise<Blog>;
 
-/** Az @astrojs/sitemap beállításai: a cikkek lastmod dátuma, az előnézet és a noindex cikkek kimaradnak */
-export function blogSitemap(site: string, options?: BlogSitemapOptions): Promise<Record<string, unknown>>;
+/**
+ * Az @astrojs/sitemap beállításai: a cikkek lastmod dátuma, az előnézet és a noindex cikkek kimaradnak.
+ * Több blog egy weboldalon (blog + súgó): blogSitemap([WM_SITE, SUGO_SITE])
+ */
+export function blogSitemap(site: string | string[], options?: BlogSitemapOptions): Promise<Record<string, unknown>>;
 
 /** Az integráció: _redirects, wm-indexnow.txt, blog/{cikk}.md, blog/rss.xml, llms.txt, llms-full.txt */
 export function wmBlog(options: WmBlogOptions): AstroIntegration;
