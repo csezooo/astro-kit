@@ -26,7 +26,7 @@ export const WM = {
 
 export type FieldType =
   | 'text' | 'email' | 'tel' | 'textarea' | 'number' | 'date'
-  | 'select' | 'radio' | 'checkboxes' | 'checkbox' | 'heading';
+  | 'select' | 'radio' | 'checkboxes' | 'checkbox' | 'heading' | 'file';
 
 export interface FormField {
   name: string;
@@ -38,6 +38,8 @@ export interface FormField {
   help?: string | null;
   width?: 'half' | 'full';
   options?: string[];
+  /** Fájlfeltöltés mezőnél: elfogadott típusok, legfeljebb hány fájl, fájlonként max. méret (bájt) */
+  file?: { accept?: string; extensions?: string[]; max_files?: number; max_bytes?: number };
 }
 
 export interface FormSchema {
@@ -52,7 +54,12 @@ export interface FormSchema {
   honeypot_field: string;
   timestamp_field: string;
   turnstile_site_key: string | null;
-  texts: { sending: string; error: string; validation: string };
+  /** A platform közös alapstílusa (wm-form.css, verzióval) */
+  stylesheet?: string;
+  /** Egyedi CSS a szuperadminból, már bekerítve: az ügyfél közös CSS-e és az űrlap saját CSS-e */
+  styles?: { client?: string; form?: string };
+  /** A felület szövegei (sending, error, validation, select, file_choose, file_hint …) */
+  texts: { sending: string; error: string; validation: string; [key: string]: string };
 }
 
 /** Az űrlap mezőit build közben lekéri a platformról */

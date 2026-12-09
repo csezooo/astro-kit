@@ -11,8 +11,12 @@
  * újraépítés nélkül, kb. 1 perc alatt megjelenik. Ha build közben a platform nem érhető el,
  * eleve a beágyazható JS-változat töltődik be.
  *
- * Megjelenés: a .wm-form osztályokra az oldal saját CSS-éből lehet stílust írni,
- * vagy `unstyled` prop-pal az alapstílus kikapcsolható.
+ * Megjelenés: ugyanaz, mint a WordPress-es beágyazásnál – a platform közös alapstílusa (wm-form.css) és
+ * a szuperadminban megadott egyedi CSS (Admin → Ügyfél → Megjelenés, Admin → Űrlapok → Egyedi megjelenés).
+ * Az oldalon nincs vele teendő. `unstyled` prop-pal az alapstílus kikapcsolható (a saját CSS-ed marad).
+ *
+ * Fájlfeltöltés mező: kiválasztás vagy behúzás, a fájlok listája eltávolítható, a típust / méretet / darabszámot
+ * már a böngésző is ellenőrzi; a küldés ilyenkor multipart/form-data.
  */
 import { WM, fetchFormSchema } from './config';
 
@@ -21,8 +25,9 @@ interface Props {
   apiUrl?: string;
   /** Felülírja a gomb feliratát */
   submitLabel?: string;
-  /** Alapstílus kikapcsolása */
+  /** Alapstílus (wm-form.css) kikapcsolása */
   unstyled?: boolean;
+  /** Saját osztály a külső dobozra (data-wm-form-host) */
   class?: string;
 }
 
@@ -30,117 +35,175 @@ const { formId, apiUrl = WM.apiUrl, submitLabel, unstyled = false, class: classN
 const schema = await fetchFormSchema(formId, apiUrl);
 const uid = `wm-${formId}`;
 const api = apiUrl.replace(/\/$/, '');
+const texts = schema?.texts ?? ({} as Record<string, string>);
+
+// ":count", ":size" … helyettesítése a platform szövegeiben
+const fill = (text: string | undefined, values: Record<string, string | number>) =>
+  String(text ?? '').replace(/:(\w+)/g, (m, key) => (key in values ? String(values[key]) : m));
+const mb = (bytes: number) => Math.round((bytes / 1048576) * 10) / 10;
+
+function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_bytes?: number } }) {
+  const info = f.file ?? {};
+  const ext = info.extensions ?? [];
+  const types = ext.slice(0, 6).join(', ').toUpperCase() + (ext.length > 6 ? '…' : '');
+  const max = info.max_files ?? 1;
+  return max > 1
+    ? fill(texts.file_hint, { count: max, size: mb(info.max_bytes ?? 0), types })
+    : fill(texts.file_hint_one, { size: mb(info.max_bytes ?? 0), types });
+}
 ---
 
 {schema ? (
-  <form
-    id={uid}
-    class:list={['wm-form', { 'wm-styled': !unstyled }, className]}
-    action={schema.endpoint}
-    method="post"
-    novalidate
-    data-wm-endpoint={schema.endpoint}
-    data-wm-success={schema.success_message}
-    data-wm-sending={schema.texts.sending}
-    data-wm-error={schema.texts.error}
-    data-wm-form-id={formId}
-    data-wm-version={schema.version ?? ''}
-    data-wm-api={api}
-    data-wm-unstyled={unstyled ? '1' : undefined}
-  >
-    <div class="wm-message wm-fail" role="alert" hidden></div>
+  <div data-wm-form-host={formId} class={className}>
+    {!unstyled && schema.stylesheet && <link rel="stylesheet" id="wm-form-stylesheet" href={schema.stylesheet} />}
+    {schema.styles?.client && <style is:inline id="wm-client-css" set:html={schema.styles.client} />}
+    {schema.styles?.form && <style is:inline id={`wm-form-css-${formId}`} set:html={schema.styles.form} />}
 
-    {schema.fields.map((f) => {
-      const id = `${uid}-${f.name}`;
-      const label = f.label + (f.required ? ' *' : '');
-      const cls = ['wm-field', f.width === 'half' ? 'wm-half' : null];
+    <form
+      id={uid}
+      class="wm-form"
+      action={schema.endpoint}
+      method="post"
+      enctype="multipart/form-data"
+      novalidate
+      data-wm-endpoint={schema.endpoint}
+      data-wm-success={schema.success_message}
+      data-wm-sending={texts.sending}
+      data-wm-error={texts.error}
+      data-wm-texts={JSON.stringify(texts)}
+      data-wm-form-id={formId}
+      data-wm-version={schema.version ?? ''}
+      data-wm-api={api}
+    >
+      <div class="wm-message wm-fail" role="alert" hidden></div>
 
-      if (f.type === 'heading') {
-        return (
-          <div class="wm-field wm-heading">
-            <strong>{f.label}</strong>
-            {f.help && <p>{f.help}</p>}
-          </div>
-        );
-      }
+      {schema.fields.map((f) => {
+        const id = `${uid}-${f.name}`;
+        const cls = ['wm-field', f.width === 'half' ? 'wm-half' : null];
+        const required = f.required ? <span class="wm-required" aria-hidden="true"> *</span> : null;
 
-      if (f.type === 'checkbox') {
+        if (f.type === 'heading') {
+          return (
+            <div class="wm-field wm-heading">
+              <strong>{f.label}</strong>
+              {f.help && <p>{f.help}</p>}
+            </div>
+          );
+        }
+
+        if (f.type === 'file') {
+          const max = f.file?.max_files ?? 1;
+          return (
+            <div
+              class:list={[...cls, 'wm-file']}
+              data-field={f.name}
+              data-wm-file={JSON.stringify(f.file ?? {})}
+            >
+              <label class="wm-label" for={id}>{f.label}{required}</label>
+              <input
+                id={id}
+                type="file"
+                class="wm-file-input"
+                accept={f.file?.accept || undefined}
+                multiple={max > 1}
+                aria-describedby={`${id}-hint`}
+              />
+              <label class="wm-file-drop" for={id}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>
+                  <strong>{max > 1 ? texts.file_choose_many : texts.file_choose}</strong> {texts.file_drop}
+                  <br />
+                  <small id={`${id}-hint`}>{fileHint(f)}</small>
+                </span>
+              </label>
+              <ul class="wm-file-list"></ul>
+              {f.help && <small class="wm-help">{f.help}</small>}
+              <div class="wm-error" aria-live="polite"></div>
+            </div>
+          );
+        }
+
+        if (f.type === 'checkbox') {
+          return (
+            <div class:list={cls} data-field={f.name}>
+              <label class="wm-check" for={id}>
+                <input id={id} type="checkbox" name={f.name} value="1" required={f.required} />
+                <span>{f.label}{required}</span>
+              </label>
+              {f.help && <small class="wm-help">{f.help}</small>}
+              <div class="wm-error" aria-live="polite"></div>
+            </div>
+          );
+        }
+
+        if (f.type === 'radio' || f.type === 'checkboxes') {
+          return (
+            <fieldset class:list={[...cls, 'wm-choices']} data-field={f.name}>
+              <legend class="wm-legend">{f.label}{required}</legend>
+              {(f.options ?? []).map((o, i) => (
+                <label class="wm-check">
+                  <input
+                    id={`${id}-${i}`}
+                    type={f.type === 'radio' ? 'radio' : 'checkbox'}
+                    name={f.name}
+                    value={o}
+                    required={f.type === 'radio' && f.required}
+                  />
+                  <span>{o}</span>
+                </label>
+              ))}
+              {f.help && <small class="wm-help">{f.help}</small>}
+              <div class="wm-error" aria-live="polite"></div>
+            </fieldset>
+          );
+        }
+
         return (
           <div class:list={cls} data-field={f.name}>
-            <label class="wm-check" for={id}>
-              <input id={id} type="checkbox" name={f.name} value="1" required={f.required} />
-              <span>{label}</span>
-            </label>
+            <label class="wm-label" for={id}>{f.label}{required}</label>
+            {f.type === 'textarea' ? (
+              <textarea id={id} name={f.name} class="wm-input wm-textarea" required={f.required} placeholder={f.placeholder ?? undefined}></textarea>
+            ) : f.type === 'select' ? (
+              <select id={id} name={f.name} class="wm-input wm-select" required={f.required}>
+                <option value="">{texts.select ?? '– Válasszon –'}</option>
+                {(f.options ?? []).map((o) => <option value={o}>{o}</option>)}
+              </select>
+            ) : (
+              <input
+                id={id}
+                type={f.type}
+                name={f.name}
+                class="wm-input"
+                required={f.required}
+                placeholder={f.placeholder ?? undefined}
+                inputmode={f.type === 'number' ? 'decimal' : undefined}
+                step={f.type === 'number' ? 'any' : undefined}
+                autocomplete={f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : undefined}
+              />
+            )}
             {f.help && <small class="wm-help">{f.help}</small>}
             <div class="wm-error" aria-live="polite"></div>
           </div>
         );
-      }
+      })}
 
-      if (f.type === 'radio' || f.type === 'checkboxes') {
-        return (
-          <fieldset class:list={[...cls, 'wm-choices']} data-field={f.name}>
-            <legend>{label}</legend>
-            {(f.options ?? []).map((o, i) => (
-              <label class="wm-check" for={`${id}-${i}`}>
-                <input
-                  id={`${id}-${i}`}
-                  type={f.type === 'radio' ? 'radio' : 'checkbox'}
-                  name={f.name}
-                  value={o}
-                  required={f.type === 'radio' && f.required}
-                />
-                <span>{o}</span>
-              </label>
-            ))}
-            {f.help && <small class="wm-help">{f.help}</small>}
-            <div class="wm-error" aria-live="polite"></div>
-          </fieldset>
-        );
-      }
+      <div class="wm-hp" aria-hidden="true">
+        <input type="text" name={schema.honeypot_field} tabindex="-1" autocomplete="off" />
+      </div>
+      <input type="hidden" name={schema.timestamp_field} value="" data-wm-timestamp />
 
-      return (
-        <div class:list={cls} data-field={f.name}>
-          <label for={id}>{label}</label>
-          {f.type === 'textarea' ? (
-            <textarea id={id} name={f.name} required={f.required} placeholder={f.placeholder ?? undefined} rows="5"></textarea>
-          ) : f.type === 'select' ? (
-            <select id={id} name={f.name} required={f.required}>
-              <option value="">– Válasszon –</option>
-              {(f.options ?? []).map((o) => <option value={o}>{o}</option>)}
-            </select>
-          ) : (
-            <input
-              id={id}
-              type={f.type}
-              name={f.name}
-              required={f.required}
-              placeholder={f.placeholder ?? undefined}
-              inputmode={f.type === 'number' ? 'decimal' : undefined}
-              step={f.type === 'number' ? 'any' : undefined}
-              autocomplete={f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : undefined}
-            />
-          )}
-          {f.help && <small class="wm-help">{f.help}</small>}
-          <div class="wm-error" aria-live="polite"></div>
-        </div>
-      );
-    })}
+      {schema.turnstile_site_key && (
+        <>
+          <div class="cf-turnstile wm-turnstile" data-sitekey={schema.turnstile_site_key}></div>
+          <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+        </>
+      )}
 
-    <div class="wm-hp" aria-hidden="true">
-      <input type="text" name={schema.honeypot_field} tabindex="-1" autocomplete="off" />
-    </div>
-    <input type="hidden" name={schema.timestamp_field} value="" data-wm-timestamp />
-
-    {schema.turnstile_site_key && (
-      <>
-        <div class="cf-turnstile" data-sitekey={schema.turnstile_site_key}></div>
-        <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-      </>
-    )}
-
-    <button type="submit">{submitLabel ?? schema.submit_label}</button>
-  </form>
+      <button type="submit" class="wm-button">{submitLabel ?? schema.submit_label}</button>
+    </form>
+  </div>
 ) : (
   <>
     <div data-wm-form={formId}></div>
@@ -149,8 +212,14 @@ const api = apiUrl.replace(/\/$/, '');
 )}
 
 <script>
+  type FileInfo = { accept?: string; extensions?: string[]; max_files?: number; max_bytes?: number };
+
+  const fill = (text: string | undefined, values: Record<string, string | number>) =>
+    String(text ?? '').replace(/:(\w+)/g, (m, key) => (key in values ? String(values[key]) : m));
+  const mb = (bytes: number) => Math.round((bytes / 1048576) * 10) / 10;
+
   // Élő frissítés: ha a panelen azóta módosították az űrlapot, a friss változat töltődik be helyette
-  async function refreshIfChanged(form: HTMLFormElement) {
+  async function refreshIfChanged(form: HTMLFormElement, picked: Record<string, File[]>) {
     const { wmFormId: id, wmVersion: version, wmApi: api } = form.dataset;
     if (!id || !api || !version) return;
 
@@ -161,10 +230,13 @@ const api = apiUrl.replace(/\/$/, '');
       if (!fresh.version || fresh.version === version) return;
 
       // A látogató már elkezdte kitölteni? Akkor nem cseréljük ki alóla.
-      const touched = Array.from(form.querySelectorAll<HTMLInputElement>('input:not([type=hidden]), textarea, select'))
-        .some((n) => (n.type === 'checkbox' || n.type === 'radio' ? n.checked : n.value !== ''));
+      const touched =
+        Array.from(form.querySelectorAll<HTMLInputElement>('input:not([type=hidden]):not([type=file]), textarea, select'))
+          .some((n) => (n.type === 'checkbox' || n.type === 'radio' ? n.checked : n.value !== '')) ||
+        Object.values(picked).some((list) => list.length > 0);
       if (touched) return;
 
+      // A friss változat ugyanabba a dobozba kerül (data-wm-form-host), így az egyedi CSS is érvényes marad
       const holder = document.createElement('div');
       holder.setAttribute('data-wm-form', id);
       form.replaceWith(holder);
@@ -177,9 +249,102 @@ const api = apiUrl.replace(/\/$/, '');
     }
   }
 
+  // Fájlfeltöltés mező: kiválasztás / behúzás, lista eltávolítás gombbal, ellenőrzés a böngészőben
+  function setupFile(wrap: HTMLElement, texts: Record<string, string>, picked: Record<string, File[]>) {
+    const name = wrap.dataset.field!;
+    const info: FileInfo = JSON.parse(wrap.dataset.wmFile || '{}');
+    const max = info.max_files ?? 1;
+    const input = wrap.querySelector<HTMLInputElement>('.wm-file-input')!;
+    const drop = wrap.querySelector<HTMLElement>('.wm-file-drop')!;
+    const list = wrap.querySelector<HTMLElement>('.wm-file-list')!;
+    const error = wrap.querySelector<HTMLElement>('.wm-error')!;
+    picked[name] = [];
+
+    const render = () => {
+      list.innerHTML = '';
+      picked[name].forEach((file, i) => {
+        const item = document.createElement('li');
+        item.className = 'wm-file-item';
+        const label = document.createElement('span');
+        label.textContent = file.name;
+        const size = document.createElement('small');
+        size.textContent = `${mb(file.size)} MB`;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'wm-file-remove';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', `${texts.file_remove ?? ''}: ${file.name}`);
+        remove.addEventListener('click', () => {
+          picked[name].splice(i, 1);
+          render();
+        });
+        item.append(label, size, remove);
+        list.appendChild(item);
+      });
+    };
+
+    const add = (files: FileList | File[]) => {
+      error.textContent = '';
+      Array.from(files).forEach((file) => {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (info.extensions?.length && !info.extensions.includes(ext)) {
+          error.textContent = fill(texts.file_bad_type, { name: file.name });
+        } else if (info.max_bytes && file.size > info.max_bytes) {
+          error.textContent = fill(texts.file_too_big, { name: file.name, size: mb(info.max_bytes) });
+        } else if (picked[name].length >= max) {
+          error.textContent = fill(texts.file_too_many, { count: max });
+        } else {
+          picked[name].push(file);
+        }
+      });
+      input.value = '';
+      render();
+    };
+
+    input.addEventListener('change', () => add(input.files ?? []));
+    ['dragenter', 'dragover'].forEach((type) =>
+      drop.addEventListener(type, (e) => {
+        e.preventDefault();
+        drop.classList.add('is-over');
+      }),
+    );
+    ['dragleave', 'drop'].forEach((type) =>
+      drop.addEventListener(type, (e) => {
+        e.preventDefault();
+        drop.classList.remove('is-over');
+      }),
+    );
+    drop.addEventListener('drop', (e) => {
+      const files = (e as DragEvent).dataTransfer?.files;
+      if (files) add(files);
+    });
+  }
+
+  // Honnan jött a látogató (a látogatásmérő 'wm_ref' néven tárolja)
+  function landingReferrer() {
+    try {
+      const stored = sessionStorage.getItem('wm_ref');
+      if (stored !== null) return stored;
+    } catch {}
+    return document.referrer || '';
+  }
+
+  // Ha ebben a látogatásban előtte egy popupra kattintott: az Üzenetekben látszik, melyik hozta
+  function popupClick() {
+    try {
+      return sessionStorage.getItem('wm_pop_click') || '';
+    } catch {
+      return '';
+    }
+  }
+
   // Minden .wm-form[data-wm-endpoint] űrlapot kezel az oldalon
   document.querySelectorAll<HTMLFormElement>('form.wm-form[data-wm-endpoint]').forEach((form) => {
-    refreshIfChanged(form);
+    const texts: Record<string, string> = JSON.parse(form.dataset.wmTexts || '{}');
+    const picked: Record<string, File[]> = {};
+    form.querySelectorAll<HTMLElement>('.wm-file[data-wm-file]').forEach((wrap) => setupFile(wrap, texts, picked));
+
+    refreshIfChanged(form, picked);
 
     const ts = form.querySelector<HTMLInputElement>('[data-wm-timestamp]');
     if (ts) ts.value = String(Date.now());
@@ -193,25 +358,20 @@ const api = apiUrl.replace(/\/$/, '');
       form.querySelectorAll('.wm-invalid').forEach((n) => n.classList.remove('wm-invalid'));
       if (failBox) failBox.hidden = true;
 
-      // A több választós jelölőnégyzetek értéke lista lesz
-      const data: Record<string, FormDataEntryValue | FormDataEntryValue[]> = {};
-      new FormData(form).forEach((v, k) => {
-        data[k] = k in data ? ([] as FormDataEntryValue[]).concat(data[k], v) : v;
-      });
+      // multipart/form-data (a fájlok miatt); a több választós jelölőnégyzetek "nev[]" néven
+      const multi = new Set<string>();
       form.querySelectorAll<HTMLElement>('fieldset.wm-choices').forEach((set) => {
-        const name = set.dataset.field!;
-        if (set.querySelector('input[type=checkbox]') && name in data && !Array.isArray(data[name])) {
-          data[name] = [data[name] as FormDataEntryValue];
-        }
+        if (set.querySelector('input[type=checkbox]')) multi.add(set.dataset.field!);
       });
-      data._wm_page = window.location.href;
-      // Honnan jött a látogató (a látogatásmérő később 'wm_ref' néven tárolja)
-      let ref = document.referrer || '';
-      try {
-        const stored = sessionStorage.getItem('wm_ref');
-        if (stored !== null) ref = stored;
-      } catch {}
-      data._wm_ref = ref;
+      const body = new FormData();
+      new FormData(form).forEach((v, k) => {
+        if (v instanceof File) return;
+        body.append(multi.has(k) ? `${k}[]` : k, v);
+      });
+      Object.entries(picked).forEach(([name, files]) => files.forEach((file) => body.append(`${name}[]`, file, file.name)));
+      body.append('_wm_page', window.location.href);
+      body.append('_wm_ref', landingReferrer());
+      body.append('_wm_popup', popupClick());
 
       const label = button?.textContent ?? '';
       if (button) {
@@ -222,38 +382,39 @@ const api = apiUrl.replace(/\/$/, '');
       try {
         const res = await fetch(form.dataset.wmEndpoint!, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(data),
+          headers: { Accept: 'application/json' },
+          body,
         });
-        const body = await res.json();
+        const data = await res.json();
 
-        if (res.ok && body.ok) {
-            // Konverzió a GA4 / Meta Pixel felé (a platform wm-consent.js-e – csak hozzájárulás esetén mér)
+        if (res.ok && data.ok) {
+          // Konverzió a GA4 / Meta Pixel felé (a platform wm-consent.js-e – csak hozzájárulás esetén mér)
           try {
             window.dispatchEvent(new CustomEvent('wm:form', { detail: { form: form.dataset.wmFormId } }));
           } catch {}
-          if (body.redirect) {
-            window.location.href = body.redirect;
+          if (data.redirect) {
+            window.location.href = data.redirect;
             return;
           }
           const msg = document.createElement('div');
           msg.className = 'wm-message';
           msg.setAttribute('role', 'status');
-          msg.textContent = body.message ?? form.dataset.wmSuccess ?? '';
+          msg.textContent = data.message ?? form.dataset.wmSuccess ?? '';
           form.replaceWith(msg);
           return;
         }
 
-        if (res.status === 422 && body.errors) {
-          for (const [name, messages] of Object.entries<string[]>(body.errors)) {
+        if (res.status === 422 && data.errors) {
+          for (const [name, messages] of Object.entries<string[]>(data.errors)) {
             const wrap = form.querySelector(`[data-field="${name.split('.')[0]}"]`);
             if (!wrap) continue;
             wrap.querySelector('.wm-error')!.textContent = messages[0];
-            wrap.querySelector('input,textarea,select')?.classList.add('wm-invalid');
+            const input = wrap.querySelector('.wm-input');
+            (input ?? wrap).classList.add('wm-invalid');
           }
         }
         if (failBox) {
-          failBox.textContent = body.message ?? form.dataset.wmError ?? '';
+          failBox.textContent = data.message ?? form.dataset.wmError ?? '';
           failBox.hidden = false;
         }
       } catch {
@@ -274,29 +435,8 @@ const api = apiUrl.replace(/\/$/, '');
 </script>
 
 <style is:global>
-  .wm-form .wm-hp { position: absolute !important; left: -9999px !important; height: 0; overflow: hidden; }
+  /* Csak ami a platform alapstílusa (wm-form.css) nélkül, unstyled módban is kell */
+  .wm-form .wm-hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
   .wm-form .wm-message[hidden] { display: none; }
-  .wm-message { padding: 14px 16px; border-radius: 6px; background: #ecfdf5; color: #065f46; }
-  .wm-message.wm-fail { background: #fef2f2; color: #991b1b; }
-
-  .wm-form.wm-styled { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 640px; }
-  .wm-styled > * { grid-column: 1 / -1; }
-  .wm-styled > .wm-half { grid-column: auto; }
-  @media (max-width: 560px) { .wm-styled > .wm-half { grid-column: 1 / -1; } }
-  .wm-styled .wm-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
-  .wm-styled label, .wm-styled legend { font-weight: 600; font-size: 0.95em; }
-  .wm-styled legend { padding: 0; margin-bottom: 2px; }
-  .wm-styled .wm-help { opacity: 0.75; font-size: 0.85em; }
-  .wm-styled .wm-heading strong { font-size: 1.1em; }
-  .wm-styled .wm-heading p { margin: 0; opacity: 0.8; }
-  .wm-styled input:not([type='checkbox']):not([type='radio']), .wm-styled textarea, .wm-styled select {
-    width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d4d4d8;
-    border-radius: 6px; font: inherit; background: #fff; color: inherit;
-  }
-  .wm-styled textarea { resize: vertical; }
-  .wm-styled .wm-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
-  .wm-styled .wm-error { color: #dc2626; font-size: 0.85em; }
-  .wm-styled .wm-invalid { border-color: #dc2626 !important; }
-  .wm-styled button { padding: 12px 20px; border: 0; border-radius: 6px; background: #111; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-  .wm-styled button[disabled] { opacity: 0.6; cursor: wait; }
+  .wm-form .wm-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 </style>

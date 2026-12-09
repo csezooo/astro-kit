@@ -179,8 +179,8 @@ import ContactForm from '@weboldaltmost/astro-kit/ContactForm.astro';
 | --- | --- | --- |
 | `formId` | string, kötelező | az űrlap azonosítója |
 | `submitLabel` | string | a gomb felirata (különben a panelen megadott) |
-| `unstyled` | boolean | az alapstílus kikapcsolása – teljesen saját CSS-hez |
-| `class` | string | saját osztály a `<form>`-ra |
+| `unstyled` | boolean | a platform alapstílusának (`wm-form.css`) kikapcsolása |
+| `class` | string | saját osztály a külső dobozra (`data-wm-form-host`) |
 | `apiUrl` | string | a platform címe |
 
 **Hogyan működik**
@@ -193,37 +193,63 @@ import ContactForm from '@weboldaltmost/astro-kit/ContactForm.astro';
 - Spamvédelem: rejtett csapdamező + időmérés, és Cloudflare Turnstile, ha a platformon be van állítva – nincs vele teendő.
 - Küldés után a köszönő szöveg jelenik meg az űrlap helyén, vagy átirányít, ha a panelen köszönőoldal van megadva.
 - Mezőtípusok: szöveg, email, telefon, szám, dátum, hosszú szöveg, legördülő, egy- és többválasztós, jelölőnégyzet,
-  szakaszcím; súgószöveg; fél szélességű mezők.
+  fájlfeltöltés, szakaszcím; súgószöveg; fél szélességű mezők.
 
-**Kinézet.** Az űrlapnak nincsenek változói – az osztályaira írj stílust a saját CSS-edben:
+**Fájlfeltöltés mező.** Ha a panelen az űrlapba fájlfeltöltés mező kerül (képek, PDF, Word/Excel; fájlonként
+max. 10 MB, legfeljebb 5 fájl), a komponens magától kirajzolja: kiválasztás vagy behúzás, a fájlok listája
+eltávolítás gombbal, a típust és a méretet már a böngésző is ellenőrzi. A küldés ilyenkor `multipart/form-data`.
+A fájlok a platform privát tárhelyére kerülnek (12 hónapig), az értesítő emailben csak link van – az oldalon nincs vele teendő.
+
+**Kinézet – a platformról, nem az oldal CSS-éből.** Az űrlap ugyanazt az alapstílust kapja, mint a WordPress-es
+beágyazás (`wm-form.css` a platformról), és az egyedi megjelenést a szuperadminban kell beírni:
+
+| Hol | Mire hat |
+| --- | --- |
+| Admin → Ügyfél → **Megjelenés (CSS)** | az ügyfél minden elemére: űrlapok, foglaló, chat, popupok |
+| Admin → Űrlapok → **Egyedi megjelenés (CSS)** | csak arra az egy űrlapra (az ügyfél Megjelenése fölött) |
+
+A komponens a build közben lekért CSS-t az űrlap elé teszi, élő frissítéskor a platform szkriptje ugyanazt tölti be –
+a weboldal kódjában tehát **semmit nem kell írni**, és CSS-módosításhoz nem kell újraépíteni az oldalt (a build
+utáni módosítást az élő frissítés hozza, kb. 1–5 perc alatt).
+
+Mindkét mezőben „Kiinduló sablon” gomb tölti be az összes változót magyarázattal, és „Előnézet” gomb mutatja a
+mentett állapotot. Példa (Admin → Ügyfél → Megjelenés):
+
+```css
+:root {                         /* mindenre: űrlap, foglaló, chat, popup */
+  --wm-accent: #0f766e;
+  --wm-accent-hover: #115e59;
+  --wm-font: 'Poppins', sans-serif;
+  --wm-radius: 4px;
+}
+.wm-form {                      /* csak az űrlapokra */
+  --wm-input-bg: #f8fafc;
+  --wm-button-transform: uppercase;
+  --wm-form-max-width: none;
+}
+.wm-button { letter-spacing: .04em; }   /* szabad CSS is írható az osztályokra */
+```
+
+Az osztályok (szabad CSS-hez):
 
 | Osztály | Mi az |
 | --- | --- |
+| `[data-wm-form-host]` | a külső doboz (a `class` prop ide kerül) |
 | `.wm-form` | maga az űrlap (alapból kétoszlopos rács, max. 640px) |
 | `.wm-field`, `.wm-half` | egy mező, fél szélességű mező |
+| `.wm-label`, `.wm-legend`, `.wm-required` | mezőnév, választós csoport neve, a kötelező csillag |
+| `.wm-input` (+ `.wm-textarea`, `.wm-select`) | minden beviteli mező |
 | `.wm-choices`, `.wm-check` | választós csoport (`fieldset`), egy jelölőnégyzet / rádió sora |
+| `.wm-file`, `.wm-file-drop`, `.wm-file-list`, `.wm-file-item`, `.wm-file-remove` | fájlfeltöltés mező részei |
 | `.wm-heading` | szakaszcím (`strong` + `p`) |
 | `.wm-help` | súgószöveg a mező alatt |
-| `.wm-error`, `.wm-invalid` | hibaüzenet a mező alatt, hibás mező kerete |
+| `.wm-error`, `.wm-invalid` | hibaüzenet a mező alatt, hibás mező |
+| `.wm-button` | a küldés gomb |
 | `.wm-message`, `.wm-message.wm-fail` | sikeres küldés üzenete, hibaüzenet |
-| `button[type=submit]` | a küldés gomb |
 
-Az élő frissítéskor betöltött változat a saját alapstílusát az oldal végére teszi, ezért a felülírásod legyen
-**egy szinttel erősebb**: tedd az űrlapot egy saját osztályú dobozba, és arra hivatkozz:
-
-```astro
-<div class="kapcsolat-urlap">
-  <ContactForm formId="01jx…" />
-</div>
-```
-
-```css
-.kapcsolat-urlap .wm-form { max-width: none; gap: 18px; }
-.kapcsolat-urlap .wm-form input:not([type='checkbox']):not([type='radio']),
-.kapcsolat-urlap .wm-form textarea,
-.kapcsolat-urlap .wm-form select { border-radius: 0; border-color: #111; }
-.kapcsolat-urlap .wm-form button { background: var(--color-primary); color: #000; border-radius: 0; }
-```
+Ha mégis az oldal CSS-éből írnál rá valamit: a platform CSS-e `:root:root:root` előtaggal erősebb a szokásos
+szabályoknál, ezért ez csak arra jó, amit a szuperadminban nem állítottál be. `unstyled` prop-pal az alapstílus
+(`wm-form.css`) elmarad – a szuperadmin CSS-e ekkor is betöltődik.
 
 ---
 
@@ -252,7 +278,9 @@ import BookingWidget from '@weboldaltmost/astro-kit/BookingWidget.astro';
 nem build közben készül, és egy javítás minden oldalon azonnal megjelenik, újraépítés nélkül. Szolgáltatások,
 nyitvatartás, szabályok, online fizetés: az ügyfél a panelen állítja (Foglalások).
 
-**Kinézet** – az oldal CSS-ében, a `.wmb-root` elemen (a szerkezet fix, a változókat érdemes felülírni):
+**Kinézet** – elsősorban a szuperadminban: Admin → Ügyfél → **Megjelenés (CSS)** (a `--wm-*` közös változók és a
+`--wm-booking-*` változók a foglalóra is hatnak; a widget magától betölti, az oldalon nincs teendő). A régi mód is
+működik – az oldal CSS-ében, a `.wmb-root` elemen:
 
 ```css
 .wmb-root {
@@ -603,8 +631,12 @@ Osztályok: `.wm-credit`, `.wm-credit__text`, `.wm-credit__link`.
 
 ## 11. Stílusváltozók – összefoglaló
 
-A változókat az oldal **globális CSS-ébe** írd (pl. `src/styles/global.css`). A platform widgetjeinek alapértékei
-nulla erősségűek (`:where()`), így a saját stílusod mindig erősebb.
+**Ajánlott:** az ügyfél megjelenését a szuperadminban állítsd be (Admin → Ügyfél → Megjelenés (CSS)) – az űrlapokra,
+a foglalóra, a chatre és a popupokra is hat, WordPress és Astro oldalon egyformán, újraépítés nélkül. Ott a közös
+`--wm-accent`, `--wm-font`, `--wm-radius` … változók egyszerre minden elemre hatnak.
+
+Az alábbi változókat az oldal **globális CSS-ébe** is írhatod (pl. `src/styles/global.css`). A platform widgetjeinek
+alapértékei nulla erősségűek (`:where()`), így a saját stílusod erősebb – kivéve a szuperadmin CSS-ét, az a legerősebb.
 
 | Funkció | Hova írd | Változók |
 | --- | --- | --- |
@@ -614,7 +646,7 @@ nulla erősségűek (`:where()`), így a saját stílusod mindig erősebb.
 | Popupok | `.wm-pop` | `--wm-pop-accent`, `--wm-pop-accent-text`, `--wm-pop-bg`, `--wm-pop-text`, `--wm-pop-muted`, `--wm-pop-border`, `--wm-pop-soft`, `--wm-pop-radius`, `--wm-pop-font`, `--wm-pop-overlay`, `--wm-pop-shadow`, `--wm-pop-offset`, `--wm-pop-width` |
 | Blog szövege | `.wm-prose` | `--wm-blog-accent`, `--wm-blog-accent-soft`, `--wm-blog-text`, `--wm-blog-muted`, `--wm-blog-border`, `--wm-blog-heading-font`, `--wm-blog-radius` |
 | Készítői sáv | `:root` vagy bármely szülő | `--wm-credit-color` |
-| Űrlap | – | nincs változó, az osztályokra írj stílust (ld. [5.](#5-űrlap--contactform)) |
+| Űrlap | Admin → Ügyfél → Megjelenés (CSS) / Admin → Űrlapok → Egyedi megjelenés | `--wm-*` (közös), `--wm-input-*`, `--wm-button-*`, `--wm-form-*` … – a teljes lista a „Kiinduló sablon” gombbal (ld. [5.](#5-űrlap--contactform)) |
 | Jogi dokumentum | – | nincs változó, a `.wm-legal` tartalmára írj stílust (ld. [7.](#7-jogi-dokumentumok--legaldocument)) |
 
 **Alapértékek** (sütisáv / chat / popup):
