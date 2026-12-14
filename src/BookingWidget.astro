@@ -5,6 +5,7 @@
  * Használat (pl. src/pages/idopontfoglalas.astro):
  *   <BookingWidget client="kovacs-festes" />
  *   <BookingWidget client="kovacs-festes" service="helyszini-felmeres" />
+ *   <BookingWidget client="kovacs-festes" location={3} />   (előre kiválasztott helyszín – Foglalások → Helyszínek)
  *
  * A widget a platformról töltődik be (JS + CSS), így egy javítás minden
  * oldalon azonnal megjelenik – nem kell az oldalakat újra buildelni.
@@ -21,6 +22,8 @@ interface Props {
   client: string;
   /** Előre kiválasztott szolgáltatás (slug) */
   service?: string;
+  /** Előre kiválasztott helyszín azonosítója (Foglalások → Helyszínek; csak ha több helyszín van) */
+  location?: number | string;
   /** Nyelv (hu | en) – különben az ügyfél beállítása */
   lang?: 'hu' | 'en';
   apiUrl?: string;
@@ -29,7 +32,7 @@ interface Props {
   class?: string;
 }
 
-const { client, service, lang, apiUrl = WM.apiUrl, unstyled = false, class: className } = Astro.props;
+const { client, service, location, lang, apiUrl = WM.apiUrl, unstyled = false, class: className } = Astro.props;
 const api = apiUrl.replace(/\/$/, '');
 ---
 
@@ -40,6 +43,7 @@ const api = apiUrl.replace(/\/$/, '');
   data-wm-booking={client}
   data-api={api}
   data-service={service}
+  data-location={location}
   data-lang={lang}
 >
   <noscript>Az online foglaláshoz engedélyezd a JavaScriptet, vagy hívj minket telefonon.</noscript>

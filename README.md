@@ -29,10 +29,10 @@ kapcsolódnak – a tartalmat a platform adja, a kinézetet a weboldal saját CS
 A kit a nyilvános GitHub-repóból települ, mindig egy **konkrét verzióval** (taggel):
 
 ```bash
-npm install github:csezooo/astro-kit#v0.6.13
+npm install github:csezooo/astro-kit#v0.6.15
 ```
 
-A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.13"` kerül – az importokban
+A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.15"` kerül – az importokban
 mindig a csomag nevét használd: `@weboldaltmost/astro-kit/…`.
 
 **Frissítés** egy oldalon: ugyanez a parancs az új taggel, majd `npm run build` és ellenőrzés, végül commit + push
@@ -269,10 +269,16 @@ import BookingWidget from '@weboldaltmost/astro-kit/BookingWidget.astro';
 | --- | --- | --- |
 | `client` | string, kötelező | az ügyfél azonosítója |
 | `service` | string | előre kiválasztott szolgáltatás azonosítója (a szolgáltatás címéből) |
+| `location` | number | előre kiválasztott helyszín azonosítója (Foglalások → Helyszínek, pl. egy szalon saját oldalán) |
 | `lang` | `'hu'` \| `'en'` | nyelv; különben az ügyfél beállítása |
 | `unstyled` | boolean | a platform stíluslapja nem töltődik be (teljesen saját CSS) |
 | `class` | string | saját osztály a tárolóra |
 | `apiUrl` | string | a platform címe |
+
+**Több helyszín:** ha az ügyfél a panelen (Foglalások → **Helyszínek**) legalább két helyszínt vesz fel, és bekapcsolja a
+helyszínválasztást, a widget magától egy plusz első lépéssel indul („Hol szeretnél foglalni?”) – az oldalon nincs
+teendő. A `location` prop csak akkor kell, ha egy oldalon (pl. az egyik szalon saját aloldalán) előre ki akarod
+választani a helyszínt.
 
 **Hogyan működik:** a widget a platformról töltődik be (JS + CSS), és a szabad időpontokat élőben kéri le – ezért
 nem build közben készül, és egy javítás minden oldalon azonnal megjelenik, újraépítés nélkül. Szolgáltatások,
@@ -769,7 +775,9 @@ git push origin v0.6.12
 ```
 
 4. Ellenőrzés: `git tag` – a listában ott van a `v0.6.12`.
-5. Az oldalakon: `npm install github:csezooo/astro-kit#v0.6.12`, build, push.
+5. Az oldalak **maguktól frissülnek**: a tag pusholása után a platform minden weboldal repójában elindítja a frissítést
+   (próba build, és csak siker esetén push). Az eredmény: Admin → Rendszer → **astro-kit**. Ha egy oldalon nem sikerül,
+   emailt kapsz, és az az oldal a régi verzión marad. Kézzel is mehet: `npm install github:csezooo/astro-kit#v0.6.12`, build, push.
 
 Egy már kiadott taget ne írj felül – inkább adj ki egy újabb verziót. Elírt tag törlése:
 `git tag -d ROSSZ_NEV` és `git push origin --delete ROSSZ_NEV`.
