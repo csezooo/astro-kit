@@ -29,10 +29,10 @@ kapcsolódnak – a tartalmat a platform adja, a kinézetet a weboldal saját CS
 A kit a nyilvános GitHub-repóból települ, mindig egy **konkrét verzióval** (taggel):
 
 ```bash
-npm install github:csezooo/astro-kit#v0.6.15
+npm install github:csezooo/astro-kit#v0.6.16
 ```
 
-A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.15"` kerül – az importokban
+A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.16"` kerül – az importokban
 mindig a csomag nevét használd: `@weboldaltmost/astro-kit/…`.
 
 **Frissítés** egy oldalon: ugyanez a parancs az új taggel, majd `npm run build` és ellenőrzés, végül commit + push
@@ -180,6 +180,7 @@ import ContactForm from '@weboldaltmost/astro-kit/ContactForm.astro';
 | `formId` | string, kötelező | az űrlap azonosítója |
 | `submitLabel` | string | a gomb felirata (különben a panelen megadott) |
 | `unstyled` | boolean | a platform alapstílusának (`wm-form.css`) kikapcsolása |
+| `lang` | string | a felületi szövegek és hibaüzenetek nyelve (`hu` / `en`); alapból az oldal nyelve (Astro i18n), különben magyar |
 | `class` | string | saját osztály a külső dobozra (`data-wm-form-host`) |
 | `apiUrl` | string | a platform címe |
 
@@ -191,6 +192,10 @@ import ContactForm from '@weboldaltmost/astro-kit/ContactForm.astro';
   nem cseréli ki alóla.
 - Ha build közben a platform nem érhető el, eleve a szkriptes változat töltődik be (az oldal ettől nem hal meg).
 - Spamvédelem: rejtett csapdamező + időmérés, és Cloudflare Turnstile, ha a platformon be van állítva – nincs vele teendő.
+  A küldés megvárja a Turnstile igazolását („Ellenőrzés…”, legfeljebb pár másodperc); ha nem jön meg, szól, hogy a
+  látogató pipálja be a mezőt. Ha a platform szerint az ellenőrzés nem sikerült, a látogató üzenetet kap, és újraküldheti
+  (nem vész el csendben). Mezőhiba után az igazolás megmarad, így a javított űrlap azonnal újraküldhető.
+- A hibaüzenetek a látogató nyelvén jönnek (a `<html lang>` alapján).
 - Küldés után a köszönő szöveg jelenik meg az űrlap helyén, vagy átirányít, ha a panelen köszönőoldal van megadva.
 - Mezőtípusok: szöveg, email, telefon, szám, dátum, hosszú szöveg, legördülő, egy- és többválasztós, jelölőnégyzet,
   fájlfeltöltés, szakaszcím; súgószöveg; fél szélességű mezők.

@@ -27,12 +27,18 @@ interface Props {
   submitLabel?: string;
   /** Alapstílus (wm-form.css) kikapcsolása */
   unstyled?: boolean;
+  /**
+   * A felületi szövegek és a hibaüzenetek nyelve (hu / en). Alapból az oldal nyelve (Astro i18n: currentLocale),
+   * ennek híján magyar. A beküldésnél a böngésző a <html lang> értékét is elküldi.
+   */
+  lang?: string;
   /** Saját osztály a külső dobozra (data-wm-form-host) */
   class?: string;
 }
 
 const { formId, apiUrl = WM.apiUrl, submitLabel, unstyled = false, class: className } = Astro.props;
-const schema = await fetchFormSchema(formId, apiUrl);
+const lang = (Astro.props.lang ?? Astro.currentLocale ?? 'hu').split('-')[0];
+const schema = await fetchFormSchema(formId, apiUrl, lang);
 const uid = `wm-${formId}`;
 const api = apiUrl.replace(/\/$/, '');
 const texts = schema?.texts ?? ({} as Record<string, string>);
@@ -74,6 +80,7 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
       data-wm-form-id={formId}
       data-wm-version={schema.version ?? ''}
       data-wm-api={api}
+      data-wm-lang={lang}
     >
       <div class="wm-message wm-fail" role="alert" hidden></div>
 
@@ -207,7 +214,7 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
 ) : (
   <>
     <div data-wm-form={formId}></div>
-    <script is:inline defer src={`${api}/api/v1/forms/${formId}/embed.js`}></script>
+    <script is:inline defer src={`${api}/api/v1/forms/${formId}/embed.js?lang=${lang}`}></script>
   </>
 )}
 
@@ -220,11 +227,12 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
 
   // Élő frissítés: ha a panelen azóta módosították az űrlapot, a friss változat töltődik be helyette
   async function refreshIfChanged(form: HTMLFormElement, picked: Record<string, File[]>) {
-    const { wmFormId: id, wmVersion: version, wmApi: api } = form.dataset;
+    const { wmFormId: id, wmVersion: version, wmApi: api, wmLang: lang } = form.dataset;
     if (!id || !api || !version) return;
+    const query = lang ? `lang=${encodeURIComponent(lang)}` : '';
 
     try {
-      const res = await fetch(`${api}/api/v1/forms/${id}`, { headers: { Accept: 'application/json' } });
+      const res = await fetch(`${api}/api/v1/forms/${id}${query ? `?${query}` : ''}`, { headers: { Accept: 'application/json' } });
       if (!res.ok) return;
       const fresh = await res.json();
       if (!fresh.version || fresh.version === version) return;
@@ -241,7 +249,7 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
       holder.setAttribute('data-wm-form', id);
       form.replaceWith(holder);
       const script = document.createElement('script');
-      script.src = `${api}/api/v1/forms/${id}/embed.js?v=${fresh.version}`;
+      script.src = `${api}/api/v1/forms/${id}/embed.js?v=${fresh.version}${query ? `&${query}` : ''}`;
       script.defer = true;
       document.body.appendChild(script);
     } catch {
@@ -351,12 +359,39 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
 
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     const failBox = form.querySelector<HTMLElement>('.wm-message.wm-fail');
+    const widget = form.querySelector<HTMLElement>('.cf-turnstile');
+    const showFail = (text: string) => {
+      if (!failBox) return;
+      failBox.textContent = text;
+      failBox.hidden = false;
+    };
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (button?.disabled) return;
       form.querySelectorAll('.wm-error').forEach((n) => (n.textContent = ''));
       form.querySelectorAll('.wm-invalid').forEach((n) => n.classList.remove('wm-invalid'));
       if (failBox) failBox.hidden = true;
+
+      const label = button?.textContent ?? '';
+
+      // Spamvédelem: a küldés megvárja a Turnstile igazolását (pár másodperc). Ha nem jön meg (kattintás kell,
+      // vagy nem tud lefutni), nem küldjük el igazolás nélkül – szólunk, hogy pipálja be / várjon.
+      if (widget) {
+        if (button) {
+          button.disabled = true;
+          button.textContent = texts.verifying || 'Ellenőrzés…';
+        }
+        const token = await waitForToken(form, 8000);
+        if (button) {
+          button.disabled = false;
+          button.textContent = label;
+        }
+        if (!token) {
+          showFail(texts.turnstile_wait || form.dataset.wmError || '');
+          return;
+        }
+      }
 
       // multipart/form-data (a fájlok miatt); a több választós jelölőnégyzetek "nev[]" néven
       const multi = new Set<string>();
@@ -372,8 +407,13 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
       body.append('_wm_page', window.location.href);
       body.append('_wm_ref', landingReferrer());
       body.append('_wm_popup', popupClick());
+      // A látogató nyelve: a hibaüzenetek ezen a nyelven jönnek vissza
+      body.append('_wm_lang', document.documentElement.lang || form.dataset.wmLang || '');
 
-      const label = button?.textContent ?? '';
+      // A mezőhiba (422 + errors) a Turnstile ellenőrzése ELŐTT jön: az igazolás nem használódott el, nem kell
+      // újraindítani (különben a gyors újraküldésnél üres igazolással menne). Minden más válasz után igen.
+      let keepToken = false;
+
       if (button) {
         button.disabled = true;
         button.textContent = form.dataset.wmSending ?? '…';
@@ -386,6 +426,7 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
           body,
         });
         const data = await res.json();
+        keepToken = res.status === 422 && !!data.errors && !data.turnstile;
 
         if (res.ok && data.ok) {
           // Konverzió a GA4 / Meta Pixel felé (a platform wm-consent.js-e – csak hozzájárulás esetén mér)
@@ -413,25 +454,32 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
             (input ?? wrap).classList.add('wm-invalid');
           }
         }
-        if (failBox) {
-          failBox.textContent = data.message ?? form.dataset.wmError ?? '';
-          failBox.hidden = false;
-        }
+        showFail(data.message ?? form.dataset.wmError ?? '');
       } catch {
-        if (failBox) {
-          failBox.textContent = form.dataset.wmError ?? '';
-          failBox.hidden = false;
-        }
+        showFail(form.dataset.wmError ?? '');
       } finally {
         if (button) {
           button.disabled = false;
           button.textContent = label;
         }
         // @ts-ignore – Turnstile globális objektum
-        if (window.turnstile) try { window.turnstile.reset(); } catch {}
+        if (widget && !keepToken && window.turnstile) try { window.turnstile.reset(widget); } catch {}
       }
     });
   });
+
+  // A Turnstile igazolása (a widget a "cf-turnstile-response" rejtett mezőbe teszi) – legfeljebb ms ideig várunk rá
+  function waitForToken(form: HTMLFormElement, ms: number): Promise<string> {
+    const started = Date.now();
+    return new Promise((resolve) => {
+      const poll = () => {
+        const token = form.querySelector<HTMLInputElement>('[name="cf-turnstile-response"]')?.value ?? '';
+        if (token || Date.now() - started >= ms) return resolve(token);
+        setTimeout(poll, 250);
+      };
+      poll();
+    });
+  }
 </script>
 
 <style is:global>

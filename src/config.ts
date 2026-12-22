@@ -63,9 +63,11 @@ export interface FormSchema {
 }
 
 /** Az űrlap mezőit build közben lekéri a platformról */
-export async function fetchFormSchema(formId: string, apiUrl: string = WM.apiUrl): Promise<FormSchema | null> {
+/** Az űrlap sémája build közben. `lang`: a felületi szövegek (Küldés…, hibák) nyelve – az oldal nyelve (hu / en) */
+export async function fetchFormSchema(formId: string, apiUrl: string = WM.apiUrl, lang?: string): Promise<FormSchema | null> {
   try {
-    const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/v1/forms/${formId}`, {
+    const query = lang ? `?lang=${encodeURIComponent(lang)}` : '';
+    const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/v1/forms/${formId}${query}`, {
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return null;
