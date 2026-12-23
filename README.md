@@ -29,10 +29,10 @@ kapcsolódnak – a tartalmat a platform adja, a kinézetet a weboldal saját CS
 A kit a nyilvános GitHub-repóból települ, mindig egy **konkrét verzióval** (taggel):
 
 ```bash
-npm install github:csezooo/astro-kit#v0.6.16
+npm install github:csezooo/astro-kit#v0.6.17
 ```
 
-A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.16"` kerül – az importokban
+A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.17"` kerül – az importokban
 mindig a csomag nevét használd: `@weboldaltmost/astro-kit/…`.
 
 **Frissítés** egy oldalon: ugyanez a parancs az új taggel, majd `npm run build` és ellenőrzés, végül commit + push
@@ -199,6 +199,19 @@ import ContactForm from '@weboldaltmost/astro-kit/ContactForm.astro';
 - Küldés után a köszönő szöveg jelenik meg az űrlap helyén, vagy átirányít, ha a panelen köszönőoldal van megadva.
 - Mezőtípusok: szöveg, email, telefon, szám, dátum, hosszú szöveg, legördülő, egy- és többválasztós, jelölőnégyzet,
   fájlfeltöltés, szakaszcím; súgószöveg; fél szélességű mezők.
+
+**Lépéses és feltételes űrlap.** Ha a panelen az űrlap **Lépésekre bontva** készül (vagy van benne feltételes kérdés,
+választókártya, „legalább / legfeljebb ennyi” jelölés vagy kizárólagos válasz), a komponens nem statikus HTML-t
+rajzol, hanem a platform szkriptjét tölti be ugyanabba a dobozba (`data-wm-form-host`, a `class` prop is ide kerül).
+Ez kezeli a lépéseket, a haladásjelzőt, a Vissza gombot (a válaszok megmaradnak), az ugrásokat és a lezáró képernyőket,
+mobilon is. Az oldalon nincs vele teendő, a panelen átállított űrlap a következő buildnél (addig az élő frissítéssel)
+lépésessé válik. Ilyenkor a `submitLabel` és az `unstyled` prop nem érvényes – a gomb felirata és a megjelenés a
+panelről jön. A „félbehagyott kitöltések” statisztikához a szkript lépésenként névtelen jelzést küld a platformnak
+(süti és azonosító nélkül; a panelen kikapcsolható).
+
+A lépéses módhoz tartozó osztályok (szabad CSS-hez): `.wm-stepped` (az űrlap), `.wm-step`, `.wm-step-title`,
+`.wm-step-intro`, `.wm-progress` (`.is-bar` / `.is-numbered`), `.wm-step-nav`, `.wm-back`, `.wm-summary`,
+`.wm-cards` (választókártyák).
 
 **Fájlfeltöltés mező.** Ha a panelen az űrlapba fájlfeltöltés mező kerül (képek, PDF, Word/Excel; fájlonként
 max. 10 MB, legfeljebb 5 fájl), a komponens magától kirajzolja: kiválasztás vagy behúzás, a fájlok listája

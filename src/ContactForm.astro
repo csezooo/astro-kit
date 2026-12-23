@@ -17,6 +17,11 @@
  *
  * Fájlfeltöltés mező: kiválasztás vagy behúzás, a fájlok listája eltávolítható, a típust / méretet / darabszámot
  * már a böngésző is ellenőrzi; a küldés ilyenkor multipart/form-data.
+ *
+ * Lépéses és feltételes űrlap (a panelen „Lépésekre bontva”, feltételes kérdés, választókártyák, „legalább /
+ * legfeljebb ennyi” vagy kizárólagos válasz): ezeket a platform szkriptje rajzolja ki (lépések, haladásjelző,
+ * Vissza gomb, ugrások, lezáró képernyők) – a komponens ilyenkor a beágyazható változatot tölti be ugyanabba a
+ * dobozba (data-wm-form-host). A `submitLabel` és az `unstyled` ilyenkor nem érvényes (a panel beállítása számít).
  */
 import { WM, fetchFormSchema } from './config';
 
@@ -43,6 +48,13 @@ const uid = `wm-${formId}`;
 const api = apiUrl.replace(/\/$/, '');
 const texts = schema?.texts ?? ({} as Record<string, string>);
 
+// Lépéses / feltételes űrlap: a platform szkriptje rajzolja ki (a statikus HTML ezt nem tudja)
+const live = !!schema && (
+  schema.layout === 'steps' ||
+  schema.fields.some((f) => f.show_if || f.display === 'cards' || (f.exclusive?.length ?? 0) > 0
+    || (f.type === 'checkboxes' && (f.min != null || f.max != null)))
+);
+
 // ":count", ":size" … helyettesítése a platform szövegeiben
 const fill = (text: string | undefined, values: Record<string, string | number>) =>
   String(text ?? '').replace(/:(\w+)/g, (m, key) => (key in values ? String(values[key]) : m));
@@ -59,7 +71,12 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
 }
 ---
 
-{schema ? (
+{live ? (
+  <div data-wm-form-host={formId} class={className}>
+    <div data-wm-form={formId}></div>
+    <script is:inline defer src={`${api}/api/v1/forms/${formId}/embed.js?lang=${lang}${schema?.version ? `&v=${schema.version}` : ''}`}></script>
+  </div>
+) : schema ? (
   <div data-wm-form-host={formId} class={className}>
     {!unstyled && schema.stylesheet && <link rel="stylesheet" id="wm-form-stylesheet" href={schema.stylesheet} />}
     {schema.styles?.client && <style is:inline id="wm-client-css" set:html={schema.styles.client} />}

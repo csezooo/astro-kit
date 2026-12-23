@@ -40,6 +40,17 @@ export interface FormField {
   options?: string[];
   /** Fájlfeltöltés mezőnél: elfogadott típusok, legfeljebb hány fájl, fájlonként max. méret (bájt) */
   file?: { accept?: string; extensions?: string[]; max_files?: number; max_bytes?: number };
+  /** Lépéses űrlapnál: melyik lépésben van (a lépés azonosítója) */
+  step?: string;
+  /** Feltételes mező: csak akkor látszik, ha egy korábbi válasz ennek megfelel */
+  show_if?: { field: string; op: 'is' | 'is_not' | 'filled' | 'empty'; value?: string };
+  /** Választós mező választókártyaként */
+  display?: 'cards';
+  /** Többválasztósnál legalább / legfeljebb ennyi; számnál a legkisebb / legnagyobb érték */
+  min?: number;
+  max?: number;
+  /** Többválasztósnál: ezt választva a többi nem jelölhető */
+  exclusive?: string[];
 }
 
 export interface FormSchema {
@@ -58,6 +69,10 @@ export interface FormSchema {
   stylesheet?: string;
   /** Egyedi CSS a szuperadminból, már bekerítve: az ügyfél közös CSS-e és az űrlap saját CSS-e */
   styles?: { client?: string; form?: string };
+  /** Az űrlap formája: egy oldalas, vagy lépésekre bontva (ilyenkor a platform szkriptje rajzolja ki, ld. ContactForm) */
+  layout?: 'single' | 'steps';
+  /** Lépéses űrlap: lépések, szabályok, lezáró képernyők, haladásjelző (a platform szkriptje használja) */
+  flow?: Record<string, unknown> | null;
   /** A felület szövegei (sending, error, validation, select, file_choose, file_hint …) */
   texts: { sending: string; error: string; validation: string; [key: string]: string };
 }
