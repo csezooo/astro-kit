@@ -1,6 +1,6 @@
 {
   "name": "@weboldaltmost/astro-kit",
-  "version": "0.6.17",
+  "version": "0.6.18",
   "description": "WeboldaltMost közös Astro komponensek: űrlap, foglalás, mérés, blog, jogi dokumentumok, credit bar",
   "type": "module",
   "scripts": {

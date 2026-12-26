@@ -264,6 +264,11 @@ function fileHint(f: { file?: { extensions?: string[]; max_files?: number; max_b
       // A friss változat ugyanabba a dobozba kerül (data-wm-form-host), így az egyedi CSS is érvényes marad
       const holder = document.createElement('div');
       holder.setAttribute('data-wm-form', id);
+      // A régi Turnstile mezőt előbb eltávolítjuk, különben a Cloudflare tovább keresi ("Cannot find Widget");
+      // a friss változatban a platform szkriptje rajzol újat (a már betöltött Turnstile-lal)
+      const oldWidget = form.querySelector<HTMLElement>('.cf-turnstile');
+      // @ts-ignore – Turnstile globális objektum
+      if (oldWidget && window.turnstile) try { window.turnstile.remove(oldWidget); } catch {}
       form.replaceWith(holder);
       const script = document.createElement('script');
       script.src = `${api}/api/v1/forms/${id}/embed.js?v=${fresh.version}${query ? `&${query}` : ''}`;

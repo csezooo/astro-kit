@@ -29,10 +29,10 @@ kapcsolódnak – a tartalmat a platform adja, a kinézetet a weboldal saját CS
 A kit a nyilvános GitHub-repóból települ, mindig egy **konkrét verzióval** (taggel):
 
 ```bash
-npm install github:csezooo/astro-kit#v0.6.17
+npm install github:csezooo/astro-kit#v0.6.18
 ```
 
-A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.17"` kerül – az importokban
+A `package.json`-ba `"@weboldaltmost/astro-kit": "github:csezooo/astro-kit#v0.6.18"` kerül – az importokban
 mindig a csomag nevét használd: `@weboldaltmost/astro-kit/…`.
 
 **Frissítés** egy oldalon: ugyanez a parancs az új taggel, majd `npm run build` és ellenőrzés, végül commit + push
